@@ -9,10 +9,10 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
-    "dist": "electron-builder --win nsis --mac dmg --linux flatpak",
-    "dist:win": "electron-builder --win nsis --x64",
-    "dist:mac": "electron-builder --mac dmg --x64 --arm64",
-    "dist:linux": "electron-builder --linux flatpak --x64"
+    "dist": "electron-builder --win nsis --mac dmg --linux flatpak --publish never",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --x64 --arm64 --publish never",
+    "dist:linux": "electron-builder --linux flatpak --x64 --publish never"
   },
   "build": {
     "appId": "io.github.tenpandabnm.fdugi",
