@@ -28,7 +28,7 @@ npm test
 | macOS | `.dmg` for Intel and Apple Silicon | `npm run dist:mac` |
 | Linux | Flatpak `.flatpak` | `npm run dist:linux` |
 
-Windows and macOS packages are built on those systems. A macOS disk image cannot be produced on Linux, and the Windows installer needs Windows or Wine. GitHub Actions builds all three when a `v*` tag is pushed, and that same workflow publishes the files on the GitHub release (see `.github/workflows/desktop.yml`).
+Windows and macOS packages are built on those systems. A macOS disk image cannot be produced on Linux, and the Windows installer needs Windows or Wine. GitHub Actions builds all three when a `v*` tag is pushed and attaches them to that GitHub release (see `.github/workflows/desktop.yml`). The local package commands only write files under `dist/`.
 
 The Linux Flatpak build needs `flatpak`, `flatpak-builder`, and `fuse3`, plus the Flathub remote:
 
