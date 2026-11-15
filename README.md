@@ -13,6 +13,8 @@ npm start
 
 `./scripts/youtube-tv.sh` does the same thing. The window opens fullscreen. Arrow keys move through the TV interface, and Enter confirms the focused item. Ctrl+H (or Cmd+H) returns home, Alt+Left goes back, and F11 leaves fullscreen.
 
+An Xbox controller works the same way. Press any button once so the window can see the pad. The D-pad and left stick move the highlight, A selects, B and View go back, Menu returns home, and X sends play/pause. The YouTube TV menu shows the controller name while it is connected.
+
 ```bash
 npm test
 ./scripts/check-tv-endpoint.sh
@@ -26,7 +28,7 @@ npm test
 | macOS | `.dmg` for Intel and Apple Silicon | `npm run dist:mac` |
 | Linux | Flatpak `.flatpak` | `npm run dist:linux` |
 
-Windows and macOS packages are built on those systems. A macOS disk image cannot be produced on Linux, and the Windows installer needs Windows or Wine. GitHub Actions builds all three when a `v*` tag is pushed (see `.github/workflows/desktop.yml`).
+Windows and macOS packages are built on those systems. A macOS disk image cannot be produced on Linux, and the Windows installer needs Windows or Wine. GitHub Actions builds all three when a `v*` tag is pushed, and that same workflow publishes the files on the GitHub release (see `.github/workflows/desktop.yml`).
 
 The Linux Flatpak build needs `flatpak`, `flatpak-builder`, and `fuse3`, plus the Flathub remote:
 
@@ -34,6 +36,6 @@ The Linux Flatpak build needs `flatpak`, `flatpak-builder`, and `fuse3`, plus th
 sudo apt-get install -y flatpak flatpak-builder fuse3
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 npm run dist:linux
-flatpak install --user dist/FDUGI-1.0.0-x86_64.flatpak
+flatpak install --user dist/FDUGI-1.1.0-x86_64.flatpak
 flatpak run io.github.tenpandabnm.fdugi
 ```
