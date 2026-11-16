@@ -1,6 +1,6 @@
 # FDUGI
 
-Unofficial desktop shell for the YouTube TV interface. It opens `https://www.youtube.com/tv` with the smart-TV user agent used by [marticliment/Youtube-TV-Client](https://github.com/marticliment/Youtube-TV-Client) (MIT, Copyright (c) 2023 Martí Climent).
+Unofficial desktop shell for the YouTube TV interface. It opens `https://www.youtube.com/tv` with the smart-TV user agent used by [marticliment/Youtube-TV-Client](https://github.com/marticliment/Youtube-TV-Client) (MIT, Copyright (c) 2023 Martí Climent). `navigator.userAgentData` is hidden before YouTube loads, so the page does not also see a desktop Linux client hint.
 
 This project is not affiliated with Google. YouTube names and marks belong to their owners.
 
