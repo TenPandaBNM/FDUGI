@@ -5,6 +5,7 @@ const BUTTON = {
   A: 0,
   B: 1,
   X: 2,
+  Y: 3,
   VIEW: 8,
   MENU: 9,
   UP: 12,
@@ -72,6 +73,7 @@ function stepGamepad(state, frame, now) {
     [BUTTON.A, { type: "key", code: "Enter" }],
     [BUTTON.B, { type: "back" }],
     [BUTTON.X, { type: "key", code: "Space" }],
+    [BUTTON.Y, { type: "settings" }],
     [BUTTON.VIEW, { type: "back" }],
     [BUTTON.MENU, { type: "home" }],
   ];
@@ -94,12 +96,38 @@ function stepGamepad(state, frame, now) {
   return actions;
 }
 
+const DIRECTIONAL_KEYS = new Set(Object.values(DIRECTION_KEYS));
+const MAX_PENDING_DIRECTIONAL = 2;
+
+function isDirectionalAction(action) {
+  return Boolean(action && action.type === "key" && DIRECTIONAL_KEYS.has(action.code));
+}
+
+function createActionQueue(run, { maxPendingDirectional = MAX_PENDING_DIRECTIONAL } = {}) {
+  let chain = Promise.resolve();
+  let pending = 0;
+
+  return function enqueue(action) {
+    if (isDirectionalAction(action) && pending >= maxPendingDirectional) return false;
+    pending += 1;
+    chain = chain
+      .then(() => run(action))
+      .catch(() => {})
+      .finally(() => {
+        pending = Math.max(0, pending - 1);
+      });
+    return true;
+  };
+}
+
 module.exports = {
   BUTTON,
   REPEAT_DELAY_MS,
   REPEAT_INTERVAL_MS,
   STICK_DEADZONE,
+  MAX_PENDING_DIRECTIONAL,
   createGamepadState,
   stickDirection,
   stepGamepad,
+  createActionQueue,
 };

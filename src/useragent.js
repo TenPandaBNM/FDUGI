@@ -19,7 +19,18 @@ function hideUserAgentDataSource() {
   })();`;
 }
 
+function applyTvHeaders(requestHeaders, ua) {
+  const headers = { ...requestHeaders };
+  for (const key of Object.keys(headers)) {
+    const lower = key.toLowerCase();
+    if (lower.startsWith("sec-ch-ua") || lower === "user-agent") delete headers[key];
+  }
+  headers["User-Agent"] = ua;
+  return headers;
+}
+
 module.exports = {
   hideUserAgentData,
   hideUserAgentDataSource,
+  applyTvHeaders,
 };

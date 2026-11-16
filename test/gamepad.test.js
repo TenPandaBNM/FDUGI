@@ -2,7 +2,7 @@
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { BUTTON, createGamepadState, stepGamepad } = require("../src/gamepad");
+const { BUTTON, createGamepadState, stepGamepad, createActionQueue } = require("../src/gamepad");
 
 function frame({ buttons = {}, axes = [0, 0] } = {}) {
   const pressed = [];
@@ -17,12 +17,13 @@ test("A selects once and does not repeat while held", () => {
   assert.deepEqual(stepGamepad(state, held, 1000), []);
 });
 
-test("B and View go back, Menu goes home, X pauses", () => {
+test("B and View go back, Menu goes home, X pauses, Y opens settings", () => {
   const state = createGamepadState();
   assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.B]: true } }), 0), [{ type: "back" }]);
   assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.VIEW]: true } }), 10), [{ type: "back" }]);
   assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.MENU]: true } }), 20), [{ type: "home" }]);
   assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.X]: true } }), 30), [{ type: "key", code: "Space" }]);
+  assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.Y]: true } }), 40), [{ type: "settings" }]);
 });
 
 test("the D-pad moves immediately and repeats while held", () => {
@@ -60,4 +61,37 @@ test("a disconnect clears a held direction", () => {
   stepGamepad(state, frame({ buttons: { [BUTTON.DOWN]: true } }), 0);
   assert.deepEqual(stepGamepad(state, null, 10), []);
   assert.deepEqual(stepGamepad(state, frame({ buttons: { [BUTTON.DOWN]: true } }), 20), [{ type: "key", code: "Down" }]);
+});
+
+test("action queue serializes actions and drops excess directional repeats during stalls", async () => {
+  const ran = [];
+  let releaseFirst;
+  const firstDone = new Promise((resolve) => {
+    releaseFirst = resolve;
+  });
+  let finishLast;
+  const allDone = new Promise((resolve) => {
+    finishLast = resolve;
+  });
+
+  const enqueue = createActionQueue(
+    async (action) => {
+      ran.push(action.code || action.type);
+      if (ran.length === 1) await firstDone;
+      if (action.code === "Enter") finishLast();
+    },
+    { maxPendingDirectional: 2 }
+  );
+
+  assert.equal(enqueue({ type: "key", code: "Up" }), true);
+  assert.equal(enqueue({ type: "key", code: "Down" }), true);
+  assert.equal(enqueue({ type: "key", code: "Left" }), false);
+  assert.equal(enqueue({ type: "key", code: "Right" }), false);
+  assert.equal(enqueue({ type: "key", code: "Enter" }), true);
+
+  releaseFirst();
+  await allDone;
+
+  assert.deepEqual(ran, ["Up", "Down", "Enter"]);
+  assert.equal(enqueue({ type: "key", code: "Left" }), true);
 });
