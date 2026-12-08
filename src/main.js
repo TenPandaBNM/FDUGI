@@ -2,12 +2,25 @@
 
 const { app, BrowserWindow, Menu, ipcMain, session } = require("electron");
 const path = require("path");
-const { userAgent, startUrl, isAllowedUrl } = require("./config");
-const { createGamepadState, stepGamepad } = require("./gamepad");
-const { hideUserAgentDataSource } = require("./useragent");
+const { userAgent, startUrl, isAllowedUrl, toTvUrl } = require("./config");
+const { createGamepadState, stepGamepad, createActionQueue } = require("./gamepad");
+const { hideUserAgentDataSource, applyTvHeaders } = require("./useragent");
+const { focusScript } = require("./focus");
+
+// A fractional devicePixelRatio clips the playback menu. Whole pixels keep the type on its line.
+app.commandLine.appendSwitch("force-device-scale-factor", "1");
 
 const HOME = startUrl;
 const BLANK_TIMEOUT_MS = 3000;
+const FOCUS_TIMEOUT_MS = 200;
+const HUD_WAKE_DELAY_MS = 120;
+
+function installTvHeaders() {
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: ["*://*/*"] }, (details, callback) => {
+    callback({ requestHeaders: applyTvHeaders(details.requestHeaders, userAgent) });
+  });
+}
+
 const controls = new Map();
 let gamepadState = createGamepadState();
 let latestFrame = null;
@@ -47,13 +60,44 @@ function tapKey(win, code) {
   win.webContents.sendInputEvent({ type: "keyUp", keyCode: code });
 }
 
-function applyAction(action) {
+function runFocusCommand(win, command) {
+  if (win.isDestroyed()) return Promise.resolve(false);
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(false), FOCUS_TIMEOUT_MS);
+  });
+  const job = win.webContents
+    .executeJavaScript(focusScript(command), true)
+    .then((moved) => moved === true)
+    .catch(() => false);
+  return Promise.race([job, timeout]).finally(() => clearTimeout(timer));
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function performAction(action) {
   const current = activeWindow();
   if (!current) return;
   if (action.type === "home") current.goHome();
   else if (action.type === "back") current.goBack();
-  else if (action.type === "key") tapKey(current.win, action.code);
+  else if (action.type === "settings") {
+    const moved = await runFocusCommand(current.win, { type: "settings" });
+    if (!moved) {
+      // Wake auto-hidden playback transport controls and retry focusing Settings.
+      tapKey(current.win, "Down");
+      await delay(HUD_WAKE_DELAY_MS);
+      await runFocusCommand(current.win, { type: "settings" });
+    }
+  } else if (action.type === "key" && (action.code === "Up" || action.code === "Down")) {
+    const direction = action.code === "Up" ? "up" : "down";
+    const moved = await runFocusCommand(current.win, { type: "escape", direction });
+    if (!moved) tapKey(current.win, action.code);
+  } else if (action.type === "key") tapKey(current.win, action.code);
 }
+
+const enqueueAction = createActionQueue(performAction);
 
 function setControllerLabel(label) {
   if (label === controllerLabel) return;
@@ -132,18 +176,41 @@ async function createWindow() {
   Menu.setApplicationMenu(buildMenu(menuContext));
 
   await installUserAgentDataHide(win.webContents);
+  if (win.isDestroyed()) return win;
+
+  const openUrl = (url) => {
+    const next = toTvUrl(url);
+    if (!isAllowedUrl(next)) return;
+    win.loadURL(next);
+  };
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (isAllowedUrl(url)) win.loadURL(url);
+    openUrl(url);
     return { action: "deny" };
   });
 
   win.webContents.on("will-navigate", (event, url) => {
-    if (!isAllowedUrl(url)) event.preventDefault();
+    const next = toTvUrl(url);
+    if (!isAllowedUrl(next)) {
+      event.preventDefault();
+      return;
+    }
+    if (next !== url) {
+      event.preventDefault();
+      win.loadURL(next);
+    }
   });
 
-  win.webContents.on("will-redirect", (event, url) => {
-    if (!isAllowedUrl(url)) event.preventDefault();
+  win.webContents.on("will-redirect", (event, url, _isInPlace, isMainFrame) => {
+    const next = toTvUrl(url);
+    if (!isAllowedUrl(next)) {
+      event.preventDefault();
+      return;
+    }
+    if (isMainFrame && next !== url) {
+      event.preventDefault();
+      win.loadURL(next);
+    }
   });
 
   win.loadURL(HOME);
@@ -156,7 +223,7 @@ async function createWindow() {
 }
 
 function consumeFrame(frame, now) {
-  for (const action of stepGamepad(gamepadState, frame, now)) applyAction(action);
+  for (const action of stepGamepad(gamepadState, frame, now)) enqueueAction(action);
 }
 
 ipcMain.on("gamepad-frame", (_event, frame) => {
@@ -189,6 +256,7 @@ if (!gotLock) {
 
   app.whenReady().then(async () => {
     session.defaultSession.setUserAgent(userAgent);
+    installTvHeaders();
     await createWindow();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();

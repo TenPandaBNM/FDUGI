@@ -13,7 +13,9 @@ npm start
 
 `./scripts/youtube-tv.sh` does the same thing. The window opens fullscreen. Arrow keys move through the TV interface, and Enter confirms the focused item. Ctrl+H (or Cmd+H) returns home, Alt+Left goes back, and F11 leaves fullscreen.
 
-An Xbox controller works the same way. Press any button once so the window can see the pad. The D-pad and left stick move the highlight, A selects, B and View go back, Menu returns home, and X sends play/pause. The YouTube TV menu shows the controller name while it is connected.
+An Xbox controller works the same way. Press any button once so the window can see the pad. The D-pad and left stick move the highlight, A selects, B and View go back, Menu returns home, X sends play/pause, and Y highlights Settings. On the playback scrubber, Left and Right still seek; Up and Down step onto the nearest button so the settings gear can be reached. The YouTube TV menu shows the controller name while it is connected.
+
+The window uses a device scale factor of 1. A fractional scale clips the playback menu.
 
 ```bash
 npm test
