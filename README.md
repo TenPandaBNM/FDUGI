@@ -38,6 +38,6 @@ The Linux Flatpak build needs `flatpak`, `flatpak-builder`, and `fuse3`, plus th
 sudo apt-get install -y flatpak flatpak-builder fuse3
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 npm run dist:linux
-flatpak install --user dist/FDUGI-1.1.0-x86_64.flatpak
+flatpak install --user dist/FDUGI-1.2.0-x86_64.flatpak
 flatpak run io.github.tenpandabnm.fdugi
 ```
