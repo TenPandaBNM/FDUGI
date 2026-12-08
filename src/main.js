@@ -4,8 +4,10 @@ const { app, BrowserWindow, Menu, ipcMain, session } = require("electron");
 const path = require("path");
 const { userAgent, startUrl, isAllowedUrl } = require("./config");
 const { createGamepadState, stepGamepad } = require("./gamepad");
+const { hideUserAgentDataSource } = require("./useragent");
 
 const HOME = startUrl;
+const BLANK_TIMEOUT_MS = 3000;
 const controls = new Map();
 let gamepadState = createGamepadState();
 let latestFrame = null;
@@ -82,8 +84,37 @@ function buildMenu({ goHome, goBack, win }) {
   ]);
 }
 
-function createWindow() {
+function waitForLoad(contents, ms) {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    contents.once("did-finish-load", () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+}
+
+async function installUserAgentDataHide(contents) {
+  if (contents.isDestroyed()) return;
+  const blankLoaded = waitForLoad(contents, BLANK_TIMEOUT_MS);
+  contents.loadURL("about:blank");
+  await blankLoaded;
+  if (contents.isDestroyed()) return;
+  try {
+    const dbg = contents.debugger;
+    if (!dbg.isAttached()) dbg.attach("1.3");
+    await dbg.sendCommand("Page.enable");
+    await dbg.sendCommand("Page.addScriptToEvaluateOnNewDocument", {
+      source: hideUserAgentDataSource(),
+    });
+  } catch (error) {
+    console.error("Could not hide navigator.userAgentData:", error);
+  }
+}
+
+async function createWindow() {
   const win = new BrowserWindow({
+    show: false,
     width: 1280,
     height: 720,
     backgroundColor: "#0f0f0f",
@@ -99,6 +130,8 @@ function createWindow() {
   const { goHome, goBack } = windowControls(win);
   menuContext = { goHome, goBack, win };
   Menu.setApplicationMenu(buildMenu(menuContext));
+
+  await installUserAgentDataHide(win.webContents);
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (isAllowedUrl(url)) win.loadURL(url);
@@ -154,9 +187,9 @@ if (!gotLock) {
     win.focus();
   });
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     session.defaultSession.setUserAgent(userAgent);
-    createWindow();
+    await createWindow();
     app.on("activate", () => {
       if (BrowserWindow.getAllWindows().length === 0) createWindow();
     });
